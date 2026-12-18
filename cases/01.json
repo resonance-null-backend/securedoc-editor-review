@@ -1,0 +1,39 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 1,
+    "label": "single header is not a one-column table",
+    "actual": [],
+    "expect": [
+      [
+        "H"
+      ],
+      [
+        "A"
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 1,
+    "label": "single header is not a one-column table",
+    "actual": [
+      [
+        "H"
+      ],
+      [
+        "A"
+      ]
+    ],
+    "expect": [
+      [
+        "H"
+      ],
+      [
+        "A"
+      ]
+    ],
+    "ok": true
+  }
+}
