@@ -1,0 +1,19 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-03",
+  "original": {
+    "id": 13,
+    "label": "DOCX mixed run retains drawing order",
+    "actual": "[IMG]LeftRight",
+    "expect": "Left[IMG]Right",
+    "ok": false
+  },
+  "fixed": {
+    "id": 13,
+    "label": "DOCX mixed run retains drawing order",
+    "actual": "Left[IMG]Right",
+    "expect": "Left[IMG]Right",
+    "ok": true
+  },
+  "fixture": "picture"
+}
