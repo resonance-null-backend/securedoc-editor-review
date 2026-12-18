@@ -1,0 +1,58 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-03",
+  "original": {
+    "id": 14,
+    "label": "DOCX cell paragraphs retain layout",
+    "actual": [],
+    "expect": [
+      [
+        "First",
+        "center"
+      ],
+      [
+        "",
+        ""
+      ],
+      [
+        "Last",
+        ""
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 14,
+    "label": "DOCX cell paragraphs retain layout",
+    "actual": [
+      [
+        "First",
+        "center"
+      ],
+      [
+        "",
+        ""
+      ],
+      [
+        "Last",
+        ""
+      ]
+    ],
+    "expect": [
+      [
+        "First",
+        "center"
+      ],
+      [
+        "",
+        ""
+      ],
+      [
+        "Last",
+        ""
+      ]
+    ],
+    "ok": true
+  },
+  "fixture": "paragraphs"
+}
