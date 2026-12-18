@@ -1,0 +1,55 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 5,
+    "label": "insertion inside a spanning header",
+    "actual": [
+      [
+        "H×2",
+        ""
+      ],
+      [
+        "A",
+        "",
+        "B"
+      ]
+    ],
+    "expect": [
+      [
+        "H×3"
+      ],
+      [
+        "A",
+        "",
+        "B"
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 5,
+    "label": "insertion inside a spanning header",
+    "actual": [
+      [
+        "H×3"
+      ],
+      [
+        "A",
+        "",
+        "B"
+      ]
+    ],
+    "expect": [
+      [
+        "H×3"
+      ],
+      [
+        "A",
+        "",
+        "B"
+      ]
+    ],
+    "ok": true
+  }
+}
