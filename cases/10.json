@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-02",
+  "original": {
+    "id": 10,
+    "label": "source indentation must not create visible lines",
+    "actual": 3,
+    "expect": 0,
+    "ok": false
+  },
+  "fixed": {
+    "id": 10,
+    "label": "source indentation must not create visible lines",
+    "actual": 0,
+    "expect": 0,
+    "ok": true
+  }
+}
