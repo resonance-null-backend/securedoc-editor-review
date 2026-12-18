@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-04",
+  "original": {
+    "id": 20,
+    "label": "a named Greek symbol followed by a subscript",
+    "actual": "\\alpha_i+\\pi2",
+    "expect": "α_i+π2",
+    "ok": false
+  },
+  "fixed": {
+    "id": 20,
+    "label": "a named Greek symbol followed by a subscript",
+    "actual": "α_i+π2",
+    "expect": "α_i+π2",
+    "ok": true
+  }
+}
