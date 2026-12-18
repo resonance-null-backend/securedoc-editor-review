@@ -1,0 +1,30 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-02",
+  "original": {
+    "id": 12,
+    "label": "nested style canonicalization reaches a fixed point",
+    "actual": [
+      false,
+      "XX"
+    ],
+    "expect": [
+      true,
+      "XX"
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 12,
+    "label": "nested style canonicalization reaches a fixed point",
+    "actual": [
+      true,
+      "XX"
+    ],
+    "expect": [
+      true,
+      "XX"
+    ],
+    "ok": true
+  }
+}
