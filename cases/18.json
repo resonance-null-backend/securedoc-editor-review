@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-04",
+  "original": {
+    "id": 18,
+    "label": "two separate formulas are not a single formula",
+    "actual": "x$$ and $$y",
+    "expect": "$$x$$ and $$y$$",
+    "ok": false
+  },
+  "fixed": {
+    "id": 18,
+    "label": "two separate formulas are not a single formula",
+    "actual": "$$x$$ and $$y$$",
+    "expect": "$$x$$ and $$y$$",
+    "ok": true
+  }
+}
