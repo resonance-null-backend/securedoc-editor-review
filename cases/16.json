@@ -1,0 +1,19 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-03",
+  "original": {
+    "id": 16,
+    "label": "DOCX compatibility fallback selected exactly once",
+    "actual": "",
+    "expect": "Visible",
+    "ok": false
+  },
+  "fixed": {
+    "id": 16,
+    "label": "DOCX compatibility fallback selected exactly once",
+    "actual": "Visible",
+    "expect": "Visible",
+    "ok": true
+  },
+  "fixture": "alternate"
+}
