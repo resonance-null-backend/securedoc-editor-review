@@ -1,0 +1,19 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-03",
+  "original": {
+    "id": 15,
+    "label": "DOCX tracked deletion of an entire row",
+    "actual": "OldNew",
+    "expect": "New",
+    "ok": false
+  },
+  "fixed": {
+    "id": 15,
+    "label": "DOCX tracked deletion of an entire row",
+    "actual": "New",
+    "expect": "New",
+    "ok": true
+  },
+  "fixture": "tracked"
+}
