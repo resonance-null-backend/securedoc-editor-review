@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 4,
+    "label": "inner table is a different edit scope",
+    "actual": "X",
+    "expect": "XY",
+    "ok": false
+  },
+  "fixed": {
+    "id": 4,
+    "label": "inner table is a different edit scope",
+    "actual": "XY",
+    "expect": "XY",
+    "ok": true
+  }
+}
