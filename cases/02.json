@@ -1,0 +1,53 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 2,
+    "label": "partial deletion preserves a merged cell",
+    "actual": [
+      [
+        "A",
+        "C"
+      ],
+      [
+        "D"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "C"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 2,
+    "label": "partial deletion preserves a merged cell",
+    "actual": [
+      [
+        "A",
+        "C"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "C"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "ok": true
+  }
+}
