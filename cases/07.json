@@ -1,0 +1,54 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 7,
+    "label": "deleting through an older rowspan must shorten it",
+    "actual": [
+      [
+        "A↓2",
+        "B"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "B"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 7,
+    "label": "deleting through an older rowspan must shorten it",
+    "actual": [
+      [
+        "A",
+        "B"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "B"
+      ],
+      [
+        "D",
+        "E"
+      ]
+    ],
+    "ok": true
+  }
+}
