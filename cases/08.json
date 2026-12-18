@@ -1,0 +1,37 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 8,
+    "label": "rowspan anchor must survive in next row",
+    "actual": [
+      [
+        "C"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "C"
+      ]
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 8,
+    "label": "rowspan anchor must survive in next row",
+    "actual": [
+      [
+        "A",
+        "C"
+      ]
+    ],
+    "expect": [
+      [
+        "A",
+        "C"
+      ]
+    ],
+    "ok": true
+  }
+}
