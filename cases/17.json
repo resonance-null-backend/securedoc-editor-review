@@ -1,0 +1,19 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-03",
+  "original": {
+    "id": 17,
+    "label": "DOCX whitespace-only run is real content",
+    "actual": "",
+    "expect": "\t ",
+    "ok": false
+  },
+  "fixed": {
+    "id": 17,
+    "label": "DOCX whitespace-only run is real content",
+    "actual": "\t ",
+    "expect": "\t ",
+    "ok": true
+  },
+  "fixture": "spaces"
+}
