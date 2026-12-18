@@ -1,0 +1,38 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-01",
+  "original": {
+    "id": 3,
+    "label": "earlier rowspan shifts the target column",
+    "actual": [
+      [
+        "B"
+      ],
+      []
+    ],
+    "expect": [
+      [
+        "A↓2"
+      ],
+      []
+    ],
+    "ok": false
+  },
+  "fixed": {
+    "id": 3,
+    "label": "earlier rowspan shifts the target column",
+    "actual": [
+      [
+        "A↓2"
+      ],
+      []
+    ],
+    "expect": [
+      [
+        "A↓2"
+      ],
+      []
+    ],
+    "ok": true
+  }
+}
