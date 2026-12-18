@@ -1,0 +1,18 @@
+{
+  "cut-boundary": {
+    "rejectedAt": "cut_iff",
+    "edit": [
+      "if b \u2264 k then b",
+      "if b < k then b"
+    ],
+    "diagnostic": "Wrong.lean:20:32: error: omega could not prove the goal:"
+  },
+  "crossing": {
+    "rejectedAt": "insert_crossing",
+    "edit": [
+      "if s.lo < k then s.lo",
+      "if s.lo \u2264 k then s.lo"
+    ],
+    "diagnostic": "Wrong.lean:69:22: error: omega could not prove the goal:"
+  }
+}

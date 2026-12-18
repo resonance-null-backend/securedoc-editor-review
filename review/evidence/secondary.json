@@ -1,0 +1,36 @@
+{
+  "toolchain": "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit 97c12b4b3a30da846df0acb6ea9bedffa21428ea, Release)",
+  "source": "c96da7d67eb1df25bf85983806eec35532bb155c22e7eefbdb042382b2f2a4ae",
+  "export": "20df7a60ceb82bbae5e7532775aae9fa2f2cb4ad02972542d8705d82642de5a7",
+  "names": [
+    "SecureDocGrid.cut_iff",
+    "SecureDocGrid.cut_tiling",
+    "SecureDocGrid.exact_cut",
+    "SecureDocGrid.fresh_iff",
+    "SecureDocGrid.header_example",
+    "SecureDocGrid.insert_crossing",
+    "SecureDocGrid.insert_cut",
+    "SecureDocGrid.insert_keeps_all",
+    "SecureDocGrid.insert_tiling",
+    "SecureDocGrid.oldSlot_bound",
+    "SecureDocGrid.removed_exactly",
+    "SecureDocGrid.same_label",
+    "SecureDocGrid.shrink_exactly_one",
+    "SecureDocGrid.surviving_anchor",
+    "SecureDocGrid.unique_wide"
+  ],
+  "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "nanoda": "Checked 2969 declarations with no errors",
+  "leanchecker": "replaying Grid with --fresh",
+  "leanchecker_exit": 0,
+  "tools": {
+    "lean": "d42bdbe506509e88ecadfef183c0df6f55ddb4dd0c7a9933cb224000c0688490",
+    "leanchecker": "437c52be453b0bd769f2c9f852f4a8f1668888a8e7c50b063722e534c5993dd0",
+    "leanexport": "4f5226680a15811444273975284fcb78cf7f8e6af7afa6312ab41a5b945b8542",
+    "nanoda_bin": "5c34d6124b19dfd23c7d0377b520893cf8adec5c23fa0c809dde9e38eb201ffe"
+  }
+}

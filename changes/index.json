@@ -1,0 +1,55 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "entries": [
+    {
+      "id": "RN-01",
+      "branch": "rn/table-grid",
+      "commit": "fd2386d6e74b072fb56c8d6bd8c82c6d7f0c6fa3",
+      "title": "Edit merged tables by logical row and column",
+      "test": "tools/table-grid-tests.html",
+      "module": "js/editor-core.js",
+      "patch": "RN-01.patch",
+      "before": "0 passed, 8 failed",
+      "after": "8 passed, 0 failed",
+      "upstreamChatPaste": "15 passed, 0 failed"
+    },
+    {
+      "id": "RN-02",
+      "branch": "rn/html-roundtrip",
+      "commit": "763599590841c99bb19612a7e5dd2729b15545e0",
+      "title": "Preserve fonts and blank lines on document round trips",
+      "test": "tools/html-roundtrip-tests.html",
+      "module": "js/doc-html.js",
+      "patch": "RN-02.patch",
+      "before": "0 passed, 5 failed",
+      "after": "5 passed, 0 failed",
+      "upstreamChatPaste": "15 passed, 0 failed"
+    },
+    {
+      "id": "RN-03",
+      "branch": "rn/word-import",
+      "commit": "c862a192a8ff5f9c358d6ab784cdbdab92ae7f5b",
+      "title": "Preserve inline drawings and paragraph structure on DOCX import",
+      "test": "tools/word-import-tests.html",
+      "module": "js/import.js",
+      "patch": "RN-03.patch",
+      "before": "0 passed, 5 failed",
+      "after": "5 passed, 0 failed",
+      "upstreamChatPaste": "15 passed, 0 failed"
+    },
+    {
+      "id": "RN-04",
+      "branch": "rn/formula-paste",
+      "commit": "b03deeb9a139c67ab371e06f8c528ac08b802d08",
+      "title": "Keep formula boundaries and group fractions before scripts",
+      "test": "tools/formula-paste-tests.html",
+      "module": "js/doc-html.js",
+      "patch": "RN-04.patch",
+      "before": "1 passed, 3 failed",
+      "after": "4 passed, 0 failed",
+      "upstreamChatPaste": "15 passed, 0 failed"
+    }
+  ],
+  "identicalOrders": 24,
+  "tree": "6e7ffd03ba927370cc93ae58ba907a307e094dee"
+}

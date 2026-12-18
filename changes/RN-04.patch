@@ -1,0 +1,100 @@
+From b03deeb9a139c67ab371e06f8c528ac08b802d08 Mon Sep 17 00:00:00 2001
+From: OpenAI Codex <codex@localhost>
+Date: Sat, 19 Dec 2026 00:51:47 +0200
+Subject: [PATCH] Keep formula boundaries and group fractions before scripts
+
+Keep multiple formulas intact, retain fraction precedence and stop TeX control words at nonletters.
+
+Resonance Null / RN-04. Implementation and regression tests by OpenAI Codex.
+---
+ js/doc-html.js                 | 11 +++++++--
+ tools/formula-paste-tests.html | 44 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 53 insertions(+), 2 deletions(-)
+ create mode 100644 tools/formula-paste-tests.html
+
+diff --git a/js/doc-html.js b/js/doc-html.js
+index f617deecd837844b7ba724d4e9ef0eca1a7c23ad..378c27bb90fdb3666002b74866287cd193829b45 100644
+--- a/js/doc-html.js
++++ b/js/doc-html.js
+@@ -863,6 +863,8 @@ window.DocHtml = (function () {
+         if (!source) {
+             return null;
+         }
++        // Multiple formulas (possibly separated by prose) must keep their delimiters.
++        if (/\$\$|\\[\[\]()]/.test(source)) { return null; }
+         const commands = {
+             log: 'log', ln: 'ln', exp: 'exp', sin: 'sin', cos: 'cos', tan: 'tan',
+             min: 'min', max: 'max', lim: 'lim', mid: ' | ', vert: ' | ',
+@@ -884,7 +886,11 @@ window.DocHtml = (function () {
+         }
+         source = source.replace(/\\(?:left|right)\b/g, '');
+         source = source.replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1');
+-        source = source.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)');
++        source = source.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}(\s*[_^])?/g,
++            function (_, top, bottom, script) {
++                const fraction = '(' + top + ')/(' + bottom + ')';
++                return script ? '(' + fraction + ')' + script.trim() : fraction;
++            });
+         source = source.replace(/\\sqrt\{([^{}]*)\}/g, '√($1)');
+         source = source.replace(/_\{([0-9+\-()]+)\}|_([0-9])/g, function (_, many, one) {
+             return scriptChars(many || one, sub);
+@@ -894,7 +900,8 @@ window.DocHtml = (function () {
+         });
+         source = source.replace(/\\(?:quad|qquad)\b/g, ' ');
+         source = source.replace(/\\[,;:!]/g, ' ');
+-        source = source.replace(/\\([A-Za-z]+)\b/g, function (whole, name) {
++        // A TeX control word ends at a non-letter, including a digit or underscore.
++        source = source.replace(/\\([A-Za-z]+)/g, function (whole, name) {
+             return Object.prototype.hasOwnProperty.call(commands, name) ? commands[name] : whole;
+         });
+         source = source.replace(/-/g, '−').replace(/\s+/g, ' ').trim();
+diff --git a/tools/formula-paste-tests.html b/tools/formula-paste-tests.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ba7087d253c789381453986b9e11a80cbba0c27
+--- /dev/null
++++ b/tools/formula-paste-tests.html
+@@ -0,0 +1,44 @@
++<!DOCTYPE html>
++<html lang="en">
++<meta charset="UTF-8">
++<title>SecureDoc | Keep formula boundaries and group fractions before scripts</title>
++<style>
++    body { font: 16px/1.5 system-ui; margin: 2rem; }
++    .pass { color: #14593a; }
++    .fail { color: #912018; font-weight: bold; }
++</style>
++<h1>Keep formula boundaries and group fractions before scripts</h1>
++<p id="summary">Running…</p>
++<ol id="results"></ol>
++<script src="../js/doc-html.js"></script>
++<script>
++'use strict';
++(async function () {
++    let failed = 0;
++    function check(id, label, actual, expected) {
++        const item = document.createElement('li');
++        const ok = JSON.stringify(actual) === JSON.stringify(expected);
++        item.className = ok ? 'pass' : 'fail';
++        item.textContent = label;
++        if (!ok) {
++            item.textContent += ' | expected ' + JSON.stringify(expected) + ' | got ' + JSON.stringify(actual);
++            failed++;
++        }
++        document.getElementById('results').appendChild(item);
++    }
++    const paste = s=>DocHtml.pasteAction({items:[],getData:t=>t==='text/plain'?s:''}).text;
++    const multi='$$x$$ and $$y$$';
++    check(18,'two separate formulas are not a single formula',paste(multi),multi);
++    check(19,'a power on a fraction applies to the whole quotient',paste('$$\\frac{2}{3}^{2}$$'),'((2)/(3))²');
++    check(20,'a named Greek symbol followed by a subscript',paste('$$\\alpha_i+\\pi2$$'),'α_i+π2');
++    check('20b', 'do not convert a prefix of an unknown command',paste('$$\\alphabeta$$'),'\\alphabeta');
++    const n = document.querySelectorAll('#results li').length;
++    const summary = document.getElementById('summary');
++    summary.textContent = (n - failed) + ' passed, ' + failed + ' failed';
++    summary.dataset.failed = failed;
++})().catch(err => {
++    document.getElementById('summary').textContent = String(err);
++    throw err;
++});
++</script>
++</html>

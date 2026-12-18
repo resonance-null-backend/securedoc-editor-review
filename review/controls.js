@@ -1,0 +1,60 @@
+async files => {
+    const out=[];
+    const root=document.querySelector('#editor');
+    const check=(name,test)=>out.push({name,ok:!!test});
+    const paste=(kind,value)=>{
+        const clip=new DataTransfer();
+        clip.setData(kind,value);
+        const e=new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true});
+        root.dispatchEvent(e);
+        if(!e.defaultPrevented) throw new Error('editor did not handle paste');
+    };
+    function start(html) {
+        Editor.load(html);
+        root.focus();
+        getSelection().collapse(root.querySelector('p') || root,0);
+    }
+    const latex=DocHtml.plainTextFromPastedLatex;
+    check('ordinary prose',latex('The value is $5.')===null);
+    check('known operator',latex('$$x\\leq y$$')==='x ≤ y');
+    check('simple fraction',latex('$$\\frac{3}{2}$$')==='(3)/(2)');
+    check('no control-word prefix match',latex('$$\\alphabeta$$')==='\\alphabeta');
+    check('scripts',latex('\\(x_{12}^{2}\\)')==='x₁₂²');
+    start('<p><br></p>');
+    paste('text/plain','$$\\frac{2}{3}^{2}$$');
+    const formulaResult=root.textContent;
+    start('<p><b>Text</b> <i>italic</i><br><u>under</u></p>');
+    const preserved=Editor.serialize();
+    Editor.load(preserved);
+    check('simple styled paragraph',root.textContent==='Text italicunder' && Editor.serialize()===preserved && root.querySelector('br'));
+    start('<pre>X\nY</pre>');
+    Editor.load(Editor.serialize());
+    check('ordinary preformatted text',root.querySelector('pre').textContent==='X\nY');
+    const r=DocHtml.store('<p style="font-family:Roboto Flex"><span style="font-family:Roboto Flex">Test</span></p>','Roboto Flex');
+    check('redundant font',r==='<p>Test</p>');
+    const words=DocHtml.store('<p>A\nB</p>');
+    check('soft break preserved',words==='<p>A<br>B</p>');
+    const p0='<table><tr><td>A</td><td>B</td></tr></table>';
+    let changes=0;
+    const onInput=()=>changes++;
+    root.addEventListener('input',onInput);
+    start(p0);
+    Editor.deleteColumn();
+    check('one input per ordinary edit',changes===1 && root.textContent==='B');
+    start('<p>Outside</p>'+p0);
+    Editor.deleteColumn();
+    check('no edit without a cell',changes===1 && root.textContent==='OutsideAB');
+    root.removeEventListener('input',onInput);
+    const plain=Uint8Array.from(atob(files.control),c=>c.charCodeAt(0));
+    const doc=await Importer.importFile(new Blob([plain]),'example.docx');
+    const dom=new DOMParser().parseFromString(doc.content,'text/html').body;
+    check('DOCX ordinary formatting',doc.title==='example' && dom.querySelector('b i u')?.textContent==='OK');
+    check('DOCX blank line',dom.querySelector('p:nth-child(2)>br'));
+    check('DOCX line break',dom.querySelector('p:last-child').innerHTML==='a<br>b');
+    start('<p><br></p>');
+    paste('text/html','<table><tr><th colspan="2">H</th></tr><tr><td>A</td><td>B</td></tr></table>');
+    const table=root.querySelector('table');
+    check('paste of merged heading',table?.rows[0].cells[0].colSpan===2 && table?.rows[1].cells[1].textContent==='B');
+    const pasteResult=Editor.serialize();
+    return {out,formulaResult,pasteResult};
+}

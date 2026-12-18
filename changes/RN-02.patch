@@ -1,0 +1,234 @@
+From 763599590841c99bb19612a7e5dd2729b15545e0 Mon Sep 17 00:00:00 2001
+From: OpenAI Codex <codex@localhost>
+Date: Sat, 19 Dec 2026 00:51:46 +0200
+Subject: [PATCH] Preserve fonts and blank lines on document round trips
+
+Carry inherited fonts through detached subtrees, normalize newly created cell paragraphs, preserve initial PRE lines and repair span merge boundaries.
+
+Resonance Null / RN-02. Implementation and regression tests by OpenAI Codex.
+---
+ js/doc-html.js                  | 67 ++++++++++++++++++++-------------
+ tools/html-roundtrip-tests.html | 58 ++++++++++++++++++++++++++++
+ 2 files changed, 99 insertions(+), 26 deletions(-)
+ create mode 100644 tools/html-roundtrip-tests.html
+
+diff --git a/js/doc-html.js b/js/doc-html.js
+index f617deecd837844b7ba724d4e9ef0eca1a7c23ad..52642e69c48f3a86b2aae6913d1dc8f8abfa120e 100644
+--- a/js/doc-html.js
++++ b/js/doc-html.js
+@@ -388,7 +388,7 @@ window.DocHtml = (function () {
+             copyNode(child, root, out, opts);
+         });
+         if (opts.mode === 'store' || opts.mode === 'load') {
+-            blocksInCells(root, out);
++            blocksInCells(root, out, opts.mode === 'store');
+         }
+         if (opts.mode === 'store') {
+             newlinesToBreaks(root, out);
+@@ -403,6 +403,10 @@ window.DocHtml = (function () {
+ 
+     function copyNode(node, parent, out, opts) {
+         if (node.nodeType === 3) {
++            // Table indentation is not a soft break. A BR here would move outside
++            // the table the next time the HTML parser rebuilds the document.
++            if (/^(table|thead|tbody|tfoot|tr|colgroup)$/.test(parent.localName)
++                    && !/[^\t\n\f\r ]/.test(node.nodeValue)) { return; }
+             parent.appendChild(out.createTextNode(node.nodeValue));
+             return;
+         }
+@@ -484,7 +488,11 @@ window.DocHtml = (function () {
+             setTableRadius(el, node.hasAttribute('data-radius') ? tableRadius(node) : legacyRadius(node));
+         }
+ 
+-        children.forEach(function (c) { copyNode(c, el, out, opts); });
++        // The parent is still detached during recursion. Carry the actual inherited
++        // family through unstyled levels rather than falling back to the editor font.
++        const childOpts = opts.mode === 'store' && el.style && el.style.fontFamily
++            ? { mode: 'store', font: el.style.fontFamily } : opts;
++        children.forEach(function (c) { copyNode(c, el, out, childOpts); });
+ 
+         if (opts.mode === 'store') { mergeAdjacentEquivalentSpans(el); }
+ 
+@@ -495,7 +503,7 @@ window.DocHtml = (function () {
+ 
+         // A font-family the element already inherits says nothing: editing leaves such declarations
+         // behind on nested blocks and on spans, and they make the markup hard to read for nothing.
+-        if (opts.mode === 'store') { dropInheritedFont(el, parent, opts); }
++        if (opts.mode === 'store') { dropInheritedFont(el, opts.font); }
+ 
+         // Chromium sometimes wraps a single typed space in <span style="white-space: pre"> even
+         // though the document itself is already pre-wrap. Keep the space, discard that redundant
+@@ -533,7 +541,7 @@ window.DocHtml = (function () {
+     const CELL_BLOCKS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
+         'ul', 'ol', 'dl', 'pre', 'table', 'figure']);
+ 
+-    function blocksInCells(root, out) {
++    function blocksInCells(root, out, storing) {
+         Array.prototype.forEach.call(root.querySelectorAll('td,th'), function (cell) {
+             const blocky = Array.prototype.some.call(cell.children, function (child) {
+                 return CELL_BLOCKS.has(child.localName);
+@@ -543,6 +551,8 @@ window.DocHtml = (function () {
+             let line = out.createElement('p');
+             const endLine = function () {
+                 if (!line.firstChild) { line.appendChild(out.createElement('br')); }
++                // These paragraphs were created after copyNode normalized their children.
++                if (storing) { hoistWholeBlockFont(line); }
+                 lines.push(line);
+                 line = out.createElement('p');
+             };
+@@ -597,16 +607,18 @@ window.DocHtml = (function () {
+     }
+ 
+     function mergeAdjacentEquivalentSpans(parent) {
+-        let node = parent.firstChild;
+-        while (node) {
+-            const next = node.nextSibling;
+-            if (node.localName === 'span' && next && next.localName === 'span'
+-                    && sameAttributes(node, next)) {
++        for (let node = parent.firstChild; node; node = node.nextSibling) {
++            if (node.localName !== 'span') { continue; }
++            let joined = false;
++            while (node.nextSibling && node.nextSibling.localName === 'span'
++                    && sameAttributes(node, node.nextSibling)) {
++                const next = node.nextSibling;
+                 while (next.firstChild) { node.appendChild(next.firstChild); }
+                 next.remove();
+-                continue; // the enlarged span may also match the following sibling
++                joined = true;
+             }
+-            node = next;
++            // Joining parents may bring equivalent children together for the first time.
++            if (joined) { mergeAdjacentEquivalentSpans(node); }
+         }
+         parent.normalize();
+     }
+@@ -628,6 +640,8 @@ window.DocHtml = (function () {
+         const family = span.style.fontFamily;
+         if (!family) { return; }
+         block.style.fontFamily = family;
++        // Write the same font spelling as the next store pass.
++        block.setAttribute('style', safeStyle(block.getAttribute('style'), block.localName, false));
+         span.style.removeProperty('font-family');
+         if (!span.getAttribute('style')) { span.removeAttribute('style'); }
+         if (span.attributes.length === 0) {
+@@ -670,19 +684,9 @@ window.DocHtml = (function () {
+         return plain(a) === plain(b);
+     }
+ 
+-    // The family the element would read in anyway: the nearest ancestor of the rebuilt tree that
+-    // sets one, or — at the top level — the font of the document the content is being stored for
+-    // (SecureDoc keeps it on the editor and saves it as a wrapper around this HTML; see store).
+-    function inheritedFamily(parent, opts) {
+-        for (let p = parent; p && p.localName !== 'body'; p = p.parentElement) {
+-            if (p.style && p.style.fontFamily) { return p.style.fontFamily; }
+-        }
+-        return opts.font || '';
+-    }
+-
+-    function dropInheritedFont(el, parent, opts) {
++    function dropInheritedFont(el, inherited) {
+         const family = el.style && el.style.fontFamily;
+-        if (!family || !sameFamily(family, inheritedFamily(parent, opts))) { return; }
++        if (!family || !sameFamily(family, inherited)) { return; }
+         el.style.removeProperty('font-family');
+         if (!el.getAttribute('style')) { el.removeAttribute('style'); }
+     }
+@@ -824,8 +828,19 @@ window.DocHtml = (function () {
+         return root;
+     }
+ 
++    // HTML parsing consumes one leading LF immediately after <pre>.
++    // Only compensate on the disposable rebuilt DOM used for string output.
++    function markup(root) {
++        root.querySelectorAll('pre').forEach(function (pre) {
++            if (pre.firstChild && pre.firstChild.nodeType === 3 && pre.firstChild.data.startsWith('\n')) {
++                pre.firstChild.insertData(0, '\n');
++            }
++        });
++        return root.innerHTML;
++    }
++
+     function load(html, mediaUrl) {
+-        return loadBody(html, mediaUrl).innerHTML;
++        return markup(loadBody(html, mediaUrl));
+     }
+ 
+     /**
+@@ -835,11 +850,11 @@ window.DocHtml = (function () {
+      * left clean. Optional: without it, a top-level block keeps the family it states.
+      */
+     function store(html, font) {
+-        return rebuild(html, { mode: 'store', font: font }).innerHTML;
++        return markup(rebuild(html, { mode: 'store', font: font }));
+     }
+ 
+     function paste(html, mediaUrl) {
+-        return rebuild(html, { mode: 'paste', mediaUrl: mediaUrl }).innerHTML;
++        return markup(rebuild(html, { mode: 'paste', mediaUrl: mediaUrl }));
+     }
+ 
+     // ── paste decisions ──
+diff --git a/tools/html-roundtrip-tests.html b/tools/html-roundtrip-tests.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..179b440f3c57ac617711a35a458d754038812906
+--- /dev/null
++++ b/tools/html-roundtrip-tests.html
+@@ -0,0 +1,58 @@
++<!DOCTYPE html>
++<html lang="en">
++<meta charset="UTF-8">
++<title>SecureDoc | Preserve fonts and blank lines on document round trips</title>
++<style>
++    body { font: 16px/1.5 system-ui; margin: 2rem; }
++    .pass { color: #14593a; }
++    .fail { color: #912018; font-weight: bold; }
++</style>
++<h1>Preserve fonts and blank lines on document round trips</h1>
++<p id="summary">Running…</p>
++<ol id="results"></ol>
++<div><div contenteditable="true" id="editor"></div></div>
++<script src="../js/doc-html.js"></script>
++<script src="../js/editor-core.js"></script>
++<script>
++'use strict';
++(async function () {
++    let failed = 0;
++    function check(id, label, actual, expected) {
++        const item = document.createElement('li');
++        const ok = JSON.stringify(actual) === JSON.stringify(expected);
++        item.className = ok ? 'pass' : 'fail';
++        item.textContent = label;
++        if (!ok) {
++            item.textContent += ' | expected ' + JSON.stringify(expected) + ' | got ' + JSON.stringify(actual);
++            failed++;
++        }
++        document.getElementById('results').appendChild(item);
++    }
++    Editor.init(document.querySelector("#editor"));
++    const root = document.querySelector('#editor');
++    const one = (selector) => root.querySelector(selector);
++    const pair='<tr><td>A</td><td>B</td></tr>';
++    const round = html => { Editor.load(html);const saved=Editor.serialize();Editor.load(saved);return saved; };
++    round('<div style="font-family:Roboto Flex"><div style="font-family:Roboto Serif"><p><b style="font-family:Roboto Flex">A</b> B</p></div><p>C</p></div>');
++    check(9,'explicit return to base font inside a different family',getComputedStyle(one('b')).fontFamily.replaceAll('"',''),'Roboto Flex');
++    round('<table>\n<tbody>\n'+pair+'\n</tbody></table>');
++    check(10,'source indentation must not create visible lines',root.querySelectorAll(':scope > br').length,0);
++    round('<pre>\n\nCode</pre>');
++    check(11,'leading newline in a pre block survives reload',one('pre').textContent,'\nCode');
++    const v='<span style="color:red"><span style="font-weight:bold">X</span></span>';
++    const a=round('<p>'+v+v+'</p>');
++    check(12,'nested style canonicalization reaches a fixed point',[Editor.serialize()===a,root.textContent],[true,'XX']);
++
++    const saved = DocHtml.store('<table><tr><td><span style="font-family:Roboto Serif">X</span></td></tr></table>');
++    check('12b', 'font in a newly wrapped cell is stable on the next save',
++        [DocHtml.store(saved) === saved, saved.includes('Roboto Serif'), saved.includes('>X</p>')], [true,true,true]);
++    const n = document.querySelectorAll('#results li').length;
++    const summary = document.getElementById('summary');
++    summary.textContent = (n - failed) + ' passed, ' + failed + ' failed';
++    summary.dataset.failed = failed;
++})().catch(err => {
++    document.getElementById('summary').textContent = String(err);
++    throw err;
++});
++</script>
++</html>

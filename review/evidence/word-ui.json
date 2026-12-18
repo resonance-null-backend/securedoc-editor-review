@@ -1,0 +1,18 @@
+{
+  "original": {
+    "picture": "<p><img data-media-id=\"img-0001\" src=\"media://img-0001\" alt=\"\">LeftRight</p>",
+    "paragraphs": "<table class=\"doc-table\"><tbody><tr><td><p>First Last</p></td></tr></tbody></table>",
+    "tracked": "<table class=\"doc-table\"><tbody><tr><td><p>Old</p></td></tr><tr><td><p>New</p></td></tr></tbody></table>",
+    "alternate": "<p><br></p>",
+    "spaces": "<p><br></p>",
+    "control": "<p><b><i><u>OK</u></i></b></p><p><br></p><p>a<br>b</p>"
+  },
+  "fixed": {
+    "picture": "<p>Left<img data-media-id=\"img-0001\" src=\"media://img-0001\" alt=\"\">Right</p>",
+    "paragraphs": "<table class=\"doc-table\"><tbody><tr><td><p style=\"text-align: center\">First</p><p><br></p><p>Last</p></td></tr></tbody></table>",
+    "tracked": "<table class=\"doc-table\"><tbody><tr><td><p>New</p></td></tr></tbody></table>",
+    "alternate": "<p>Visible</p>",
+    "spaces": "<p>\t&nbsp;</p>",
+    "control": "<p><b><i><u>OK</u></i></b></p><p><br></p><p>a<br>b</p>"
+  }
+}

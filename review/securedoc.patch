@@ -1,0 +1,546 @@
+diff --git a/js/doc-html.js b/js/doc-html.js
+index f617deecd837844b7ba724d4e9ef0eca1a7c23ad..56b2c2cb7837ec1de214b7b54b135df6d38be534 100644
+--- a/js/doc-html.js
++++ b/js/doc-html.js
+@@ -388,7 +388,7 @@ window.DocHtml = (function () {
+             copyNode(child, root, out, opts);
+         });
+         if (opts.mode === 'store' || opts.mode === 'load') {
+-            blocksInCells(root, out);
++            blocksInCells(root, out, opts.mode === 'store');
+         }
+         if (opts.mode === 'store') {
+             newlinesToBreaks(root, out);
+@@ -403,6 +403,10 @@ window.DocHtml = (function () {
+ 
+     function copyNode(node, parent, out, opts) {
+         if (node.nodeType === 3) {
++            // Table indentation is not a soft break. A BR here would move outside
++            // the table the next time the HTML parser rebuilds the document.
++            if (/^(table|thead|tbody|tfoot|tr|colgroup)$/.test(parent.localName)
++                    && !/[^\t\n\f\r ]/.test(node.nodeValue)) { return; }
+             parent.appendChild(out.createTextNode(node.nodeValue));
+             return;
+         }
+@@ -484,7 +488,11 @@ window.DocHtml = (function () {
+             setTableRadius(el, node.hasAttribute('data-radius') ? tableRadius(node) : legacyRadius(node));
+         }
+ 
+-        children.forEach(function (c) { copyNode(c, el, out, opts); });
++        // The parent is still detached during recursion. Carry the actual inherited
++        // family through unstyled levels rather than falling back to the editor font.
++        const childOpts = opts.mode === 'store' && el.style && el.style.fontFamily
++            ? { mode: 'store', font: el.style.fontFamily } : opts;
++        children.forEach(function (c) { copyNode(c, el, out, childOpts); });
+ 
+         if (opts.mode === 'store') { mergeAdjacentEquivalentSpans(el); }
+ 
+@@ -495,7 +503,7 @@ window.DocHtml = (function () {
+ 
+         // A font-family the element already inherits says nothing: editing leaves such declarations
+         // behind on nested blocks and on spans, and they make the markup hard to read for nothing.
+-        if (opts.mode === 'store') { dropInheritedFont(el, parent, opts); }
++        if (opts.mode === 'store') { dropInheritedFont(el, opts.font); }
+ 
+         // Chromium sometimes wraps a single typed space in <span style="white-space: pre"> even
+         // though the document itself is already pre-wrap. Keep the space, discard that redundant
+@@ -533,7 +541,7 @@ window.DocHtml = (function () {
+     const CELL_BLOCKS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
+         'ul', 'ol', 'dl', 'pre', 'table', 'figure']);
+ 
+-    function blocksInCells(root, out) {
++    function blocksInCells(root, out, storing) {
+         Array.prototype.forEach.call(root.querySelectorAll('td,th'), function (cell) {
+             const blocky = Array.prototype.some.call(cell.children, function (child) {
+                 return CELL_BLOCKS.has(child.localName);
+@@ -543,6 +551,8 @@ window.DocHtml = (function () {
+             let line = out.createElement('p');
+             const endLine = function () {
+                 if (!line.firstChild) { line.appendChild(out.createElement('br')); }
++                // These paragraphs were created after copyNode normalized their children.
++                if (storing) { hoistWholeBlockFont(line); }
+                 lines.push(line);
+                 line = out.createElement('p');
+             };
+@@ -597,16 +607,18 @@ window.DocHtml = (function () {
+     }
+ 
+     function mergeAdjacentEquivalentSpans(parent) {
+-        let node = parent.firstChild;
+-        while (node) {
+-            const next = node.nextSibling;
+-            if (node.localName === 'span' && next && next.localName === 'span'
+-                    && sameAttributes(node, next)) {
++        for (let node = parent.firstChild; node; node = node.nextSibling) {
++            if (node.localName !== 'span') { continue; }
++            let joined = false;
++            while (node.nextSibling && node.nextSibling.localName === 'span'
++                    && sameAttributes(node, node.nextSibling)) {
++                const next = node.nextSibling;
+                 while (next.firstChild) { node.appendChild(next.firstChild); }
+                 next.remove();
+-                continue; // the enlarged span may also match the following sibling
++                joined = true;
+             }
+-            node = next;
++            // Joining parents may bring equivalent children together for the first time.
++            if (joined) { mergeAdjacentEquivalentSpans(node); }
+         }
+         parent.normalize();
+     }
+@@ -628,6 +640,8 @@ window.DocHtml = (function () {
+         const family = span.style.fontFamily;
+         if (!family) { return; }
+         block.style.fontFamily = family;
++        // Write the same font spelling as the next store pass.
++        block.setAttribute('style', safeStyle(block.getAttribute('style'), block.localName, false));
+         span.style.removeProperty('font-family');
+         if (!span.getAttribute('style')) { span.removeAttribute('style'); }
+         if (span.attributes.length === 0) {
+@@ -670,19 +684,9 @@ window.DocHtml = (function () {
+         return plain(a) === plain(b);
+     }
+ 
+-    // The family the element would read in anyway: the nearest ancestor of the rebuilt tree that
+-    // sets one, or — at the top level — the font of the document the content is being stored for
+-    // (SecureDoc keeps it on the editor and saves it as a wrapper around this HTML; see store).
+-    function inheritedFamily(parent, opts) {
+-        for (let p = parent; p && p.localName !== 'body'; p = p.parentElement) {
+-            if (p.style && p.style.fontFamily) { return p.style.fontFamily; }
+-        }
+-        return opts.font || '';
+-    }
+-
+-    function dropInheritedFont(el, parent, opts) {
++    function dropInheritedFont(el, inherited) {
+         const family = el.style && el.style.fontFamily;
+-        if (!family || !sameFamily(family, inheritedFamily(parent, opts))) { return; }
++        if (!family || !sameFamily(family, inherited)) { return; }
+         el.style.removeProperty('font-family');
+         if (!el.getAttribute('style')) { el.removeAttribute('style'); }
+     }
+@@ -824,8 +828,19 @@ window.DocHtml = (function () {
+         return root;
+     }
+ 
++    // HTML parsing consumes one leading LF immediately after <pre>.
++    // Only compensate on the disposable rebuilt DOM used for string output.
++    function markup(root) {
++        root.querySelectorAll('pre').forEach(function (pre) {
++            if (pre.firstChild && pre.firstChild.nodeType === 3 && pre.firstChild.data.startsWith('\n')) {
++                pre.firstChild.insertData(0, '\n');
++            }
++        });
++        return root.innerHTML;
++    }
++
+     function load(html, mediaUrl) {
+-        return loadBody(html, mediaUrl).innerHTML;
++        return markup(loadBody(html, mediaUrl));
+     }
+ 
+     /**
+@@ -835,11 +850,11 @@ window.DocHtml = (function () {
+      * left clean. Optional: without it, a top-level block keeps the family it states.
+      */
+     function store(html, font) {
+-        return rebuild(html, { mode: 'store', font: font }).innerHTML;
++        return markup(rebuild(html, { mode: 'store', font: font }));
+     }
+ 
+     function paste(html, mediaUrl) {
+-        return rebuild(html, { mode: 'paste', mediaUrl: mediaUrl }).innerHTML;
++        return markup(rebuild(html, { mode: 'paste', mediaUrl: mediaUrl }));
+     }
+ 
+     // ── paste decisions ──
+@@ -863,6 +878,8 @@ window.DocHtml = (function () {
+         if (!source) {
+             return null;
+         }
++        // Multiple formulas (possibly separated by prose) must keep their delimiters.
++        if (/\$\$|\\[\[\]()]/.test(source)) { return null; }
+         const commands = {
+             log: 'log', ln: 'ln', exp: 'exp', sin: 'sin', cos: 'cos', tan: 'tan',
+             min: 'min', max: 'max', lim: 'lim', mid: ' | ', vert: ' | ',
+@@ -884,7 +901,11 @@ window.DocHtml = (function () {
+         }
+         source = source.replace(/\\(?:left|right)\b/g, '');
+         source = source.replace(/\\(?:text|mathrm|mathbf|mathit)\{([^{}]*)\}/g, '$1');
+-        source = source.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)');
++        source = source.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}(\s*[_^])?/g,
++            function (_, top, bottom, script) {
++                const fraction = '(' + top + ')/(' + bottom + ')';
++                return script ? '(' + fraction + ')' + script.trim() : fraction;
++            });
+         source = source.replace(/\\sqrt\{([^{}]*)\}/g, '√($1)');
+         source = source.replace(/_\{([0-9+\-()]+)\}|_([0-9])/g, function (_, many, one) {
+             return scriptChars(many || one, sub);
+@@ -894,7 +915,8 @@ window.DocHtml = (function () {
+         });
+         source = source.replace(/\\(?:quad|qquad)\b/g, ' ');
+         source = source.replace(/\\[,;:!]/g, ' ');
+-        source = source.replace(/\\([A-Za-z]+)\b/g, function (whole, name) {
++        // A TeX control word ends at a non-letter, including a digit or underscore.
++        source = source.replace(/\\([A-Za-z]+)/g, function (whole, name) {
+             return Object.prototype.hasOwnProperty.call(commands, name) ? commands[name] : whole;
+         });
+         source = source.replace(/-/g, '−').replace(/\s+/g, ' ').trim();
+diff --git a/js/editor-core.js b/js/editor-core.js
+index 510e7ca4f43b21fbac519c08d3297fd943807682..8d588ce7c6c424966c16ea38d7b577d771967e84 100644
+--- a/js/editor-core.js
++++ b/js/editor-core.js
+@@ -1599,64 +1599,162 @@ window.Editor = (function () {
+         return true;
+     }
+ 
+-    function cellIndex(cell) {
+-        return Array.prototype.indexOf.call(cell.parentNode.children, cell);
++    // Work in visual grid coordinates. A DOM cell index ignores both colspans
++    // and slots already occupied by an earlier row. table.rows excludes nested tables.
++    function editGrid() {
++        const cell = currentCell();
++        if (!cell || !el.contains(cell)) { return null; }
++        const table = cell.closest('table');
++        if (!table || !el.contains(table)) { return null; }
++        const rows = Array.from(table.rows);
++        const bands = rows.map(function () { return []; });
++        const cells = [];
++        let width = 0, target, until = [];
++        for (let y = 0; y < rows.length; y++) {
++            const row = rows[y];
++            if (!y || row.parentNode !== rows[y - 1].parentNode) { until = []; }
++            let x = 0;
++            for (const td of Array.from(row.cells)) {
++                while (until[x] > y) { x++; }
++                const end = x + td.colSpan;
++                const bottom = y + td.rowSpan;
++                // The document format stores spans in [1,100]. Do not partially
++                // edit an overlapping or unsupported layout.
++                if (!td.rowSpan || td.rowSpan > 100 || td.colSpan > 100) { return null; }
++                for (let i = x; i < end; i++) {
++                    if (until[i] > y) { return null; }
++                    until[i] = bottom;
++                }
++                const box = { td: td, left: x, right: end, top: y, bottom: bottom };
++                if (td === cell) { target = box; }
++                cells.push(box);
++                bands[y].push(box);
++                x = end;
++            }
++            width = Math.max(width, x);
++        }
++        return target ? { table, rows, cells, bands, width, target } : null;
+     }
+ 
+     function fireInput() {
+         el.dispatchEvent(new Event('input', { bubbles: true }));
+     }
+ 
++    function emptyCell() {
++        const td = document.createElement('td');
++        td.innerHTML = '<p><br></p>';
++        return td;
++    }
++
++    function resizeSpan(td, attr, size) {
++        if (size === 1) { td.removeAttribute(attr); }
++        else { td.setAttribute(attr, String(size)); }
++    }
++
+     function addRow(below) {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const row = cell.parentNode;
+-        const cols = row.children.length;
+-        const nr = document.createElement('tr');
+-        for (let i = 0; i < cols; i++) {
+-            const td = document.createElement('td');
+-            td.innerHTML = '<p><br></p>';
+-            nr.appendChild(td);
++        const g = editGrid();
++        if (!g) { return; }
++        const row = g.rows[g.target.top];
++        const at = g.target.top + (below ? 1 : 0);
++        const crossing = g.cells.filter(b => b.top < at && at < b.bottom &&
++            g.rows[b.top].parentNode === row.parentNode);
++        if (crossing.some(b => b.td.rowSpan >= 100)) { return; }
++        let count = g.width;
++        for (const b of crossing) {
++            b.td.rowSpan++;
++            count -= b.right - b.left;
+         }
++        const nr = document.createElement('tr');
++        for (let i = 0; i < count; i++) { nr.appendChild(emptyCell()); }
+         row.parentNode.insertBefore(nr, below ? row.nextSibling : row);
+         fireInput();
+     }
+ 
++    // Keep explicit column tracks from a pasted table aligned with the cells.
++    function editTracks(table, at, adding) {
++        let start = 0;
++        for (const group of Array.from(table.children)) {
++            if (group.tagName !== 'COLGROUP') { continue; }
++            const cols = Array.from(group.children).filter(c => c.tagName === 'COL');
++            for (const col of (cols.length ? cols : [group])) {
++                const end = start + col.span;
++                if (at < end) {
++                    if (adding && at === start) {
++                        col.before(document.createElement(col.localName));
++                    } else if (adding) {
++                        if (col.span >= 100) { return false; }
++                        col.span++;
++                    } else if (col.span > 1) {
++                        resizeSpan(col, 'span', col.span - 1);
++                    } else if (cols.length <= 1) {
++                        group.remove();
++                    } else { col.remove(); }
++                    return true;
++                }
++                start = end;
++            }
++        }
++        return true;
++    }
++
+     function addColumn(right) {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const idx = cellIndex(cell);
+-        const table = cell.closest('table');
+-        table.querySelectorAll('tr').forEach(function (tr) {
+-            const td = document.createElement('td');
+-            td.innerHTML = '<p><br></p>';
+-            const ref = tr.children[idx];
+-            tr.insertBefore(td, right ? (ref ? ref.nextSibling : null) : ref);
++        const g = editGrid();
++        if (!g) { return; }
++        const at = right ? g.target.right : g.target.left;
++        const crossing = g.cells.filter(b => b.left < at && at < b.right);
++        if (crossing.some(b => b.td.colSpan >= 100) || !editTracks(g.table, at, true)) { return; }
++        const covered = new Set();
++        for (const b of crossing) {
++            b.td.colSpan++;
++            for (let y = b.top; y < b.bottom && y < g.rows.length &&
++                    g.rows[y].parentNode === g.rows[b.top].parentNode; y++) { covered.add(y); }
++        }
++        g.rows.forEach(function (row, y) {
++            if (covered.has(y)) { return; }
++            const ref = g.bands[y].find(b => b.left >= at);
++            row.insertBefore(emptyCell(), ref ? ref.td : null);
+         });
+         fireInput();
+     }
+ 
+     function deleteRow() {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const table = cell.closest('table');
+-        if (table.querySelectorAll('tr').length <= 1) { table.remove(); }
+-        else { cell.parentNode.remove(); }
++        const g = editGrid();
++        if (!g) { return; }
++        const y = g.target.top, row = g.rows[y], next = g.rows[y + 1];
++        if (g.rows.length === 1) { g.table.remove(); }
++        else {
++            // Anchors in both rows are already ordered. Scan the next row once.
++            let index = 0;
++            for (const b of g.cells) {
++                if (b.top > y || b.bottom <= y || g.rows[b.top].parentNode !== row.parentNode) { continue; }
++                if (b.top === y) {
++                    if (b.bottom === y + 1 || !next || next.parentNode !== row.parentNode) { continue; }
++                    // The anchor is going away but its rectangle continues below.
++                    const below = g.bands[y + 1];
++                    while (index < below.length && below[index].left < b.left) { index++; }
++                    const ref = below[index];
++                    next.insertBefore(b.td, ref ? ref.td : null);
++                }
++                resizeSpan(b.td, 'rowspan', b.td.rowSpan - 1);
++            }
++            row.remove();
++        }
+         fireInput();
+     }
+ 
+     function deleteColumn() {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const idx = cellIndex(cell);
+-        const table = cell.closest('table');
+-        const rows = table.querySelectorAll('tr');
+-        if (rows[0].children.length <= 1) {
+-            table.remove();
+-        } else {
+-            rows.forEach(function (tr) {
+-                if (tr.children[idx]) { tr.children[idx].remove(); }
+-            });
++        const g = editGrid();
++        if (!g) { return; }
++        // Like deleteRow, choose the first occupied track of a merged selection.
++        const x = g.target.left;
++        if (g.width === 1) { g.table.remove(); }
++        else {
++            editTracks(g.table, x, false);
++            for (const b of g.cells) {
++                if (x < b.left || x >= b.right) { continue; }
++                if (b.td.colSpan === 1) { b.td.remove(); }
++                else { resizeSpan(b.td, 'colspan', b.td.colSpan - 1); }
++            }
+         }
+         fireInput();
+     }
+diff --git a/js/import.js b/js/import.js
+index dd2b132d01be5f55d472196fd1c3b60d0ca5e55d..2d4d1e41664e5ab6ec93740884899691af9e048a 100644
+--- a/js/import.js
++++ b/js/import.js
+@@ -131,6 +131,29 @@ window.Importer = (function () {
+         return rels;
+     }
+ 
++    // Resolve each compatibility wrapper once, before traversing runs or
++    // drawings. Never concatenate alternatives representing the same content.
++    function resolveAlternatives(xml) {
++        const supported = new Set([].concat(NS.w, NS.a, NS.pic, NS.r));
++        const wrappers = Array.from(xml.getElementsByTagNameNS(NS.mc[0], 'AlternateContent'));
++        // Resolve inner choices while prefix declarations on ancestors are still in scope.
++        for (const wrapper of wrappers.reverse()) {
++            if (!xml.documentElement.contains(wrapper)) { continue; }
++            const choice = Array.from(wrapper.children).find(function (node) {
++                if (!is(node, 'mc', 'Choice')) { return false; }
++                const requires = (node.getAttribute('Requires') || '').trim();
++                return requires && requires.split(/\s+/).every(function (prefix) {
++                    return supported.has(node.lookupNamespaceURI(prefix));
++                });
++            });
++            const branch = choice || child(wrapper, 'mc', 'Fallback');
++            if (branch) {
++                while (branch.firstChild) { wrapper.parentNode.insertBefore(branch.firstChild, wrapper); }
++            }
++            wrapper.remove();
++        }
++    }
++
+     async function importDocx(bytes) {
+         let zip;
+         try {
+@@ -146,6 +169,7 @@ window.Importer = (function () {
+         const ctx = { zip: zip, rels: await readRels(zip, mainPath), media: {}, mediaByPath: new Map(), counter: 0 };
+ 
+         const html = [];
++        resolveAlternatives(xml);
+         const body = child(xml.documentElement, 'w', 'body');
+         for (const el of blockElements(body)) {
+             html.push(is(el, 'w', 'p') ? await paragraphHtml(el, ctx) : await tableHtml(el, ctx));
+@@ -188,7 +212,7 @@ window.Importer = (function () {
+ 
+     async function paragraphHtml(p, ctx) {
+         let inner = await runsHtml(runsOf(p), ctx);
+-        if (!inner.trim()) inner = '<br>';
++        if (!inner) inner = '<br>';
+         const jc = attr(child(child(p, 'w', 'pPr'), 'w', 'jc'), 'w', 'val');
+         const align = jc === 'center' ? 'center'
+             : jc === 'right' || jc === 'end' ? 'right'
+@@ -211,13 +235,18 @@ window.Importer = (function () {
+ 
+     async function runHtml(r, ctx) {
+         let html = '';
+-        for (const pic of pictures(r)) {
+-            const id = await mediaId(pic, ctx);
+-            if (id) html += '<img data-media-id="' + id + '" src="media://' + id + '" alt="">';
+-        }
+-
++        const rPr = child(r, 'w', 'rPr');
+         let text = '';
+         for (let n = r.firstElementChild; n; n = n.nextElementSibling) {
++            // Drawings are inline siblings of w:t. Flush only at an actual image.
++            for (const pic of n.getElementsByTagNameNS('*', 'pic')) {
++                if (!is(pic, 'pic', 'pic')) continue;
++                const id = await mediaId(pic, ctx);
++                if (!id) continue;
++                html += formattedText(text, rPr);
++                text = '';
++                html += '<img data-media-id="' + id + '" src="media://' + id + '" alt="">';
++            }
+             if (NS.w.indexOf(n.namespaceURI) < 0) continue;
+             switch (n.localName) {
+                 case 't': text += n.textContent; break;
+@@ -227,30 +256,17 @@ window.Importer = (function () {
+                 case 'footnoteReference': case 'endnoteReference': text += '[' + (attr(n, 'w', 'id') || '') + ']'; break;
+             }
+         }
+-        if (!text) return html;
++        return html + formattedText(text, rPr);
++    }
+ 
+-        const rPr = child(r, 'w', 'rPr');
++    function formattedText(text, rPr) {
++        if (!text) return '';
+         let piece = esc(text).replace(/\n/g, '<br>');
+         const u = attr(child(rPr, 'w', 'u'), 'w', 'val');
+         if (u && u !== 'none') piece = '<u>' + piece + '</u>';
+         if (onOff(child(rPr, 'w', 'i'))) piece = '<i>' + piece + '</i>';
+         if (onOff(child(rPr, 'w', 'b'))) piece = '<b>' + piece + '</b>';
+-        return html + piece;
+-    }
+-
+-    /** pic:pic elements in a run, skipping mc:Fallback copies of the same drawing. */
+-    function pictures(r) {
+-        const out = [];
+-        for (const uri of NS.pic) {
+-            for (const pic of r.getElementsByTagNameNS(uri, 'pic')) {
+-                let fallback = false;
+-                for (let a = pic.parentNode; a && a !== r; a = a.parentNode) {
+-                    if (is(a, 'mc', 'Fallback')) { fallback = true; break; }
+-                }
+-                if (!fallback) out.push(pic);
+-            }
+-        }
+-        return out;
++        return piece;
+     }
+ 
+     /** Copies the picture's image into the media store (once per image part); null if unavailable. */
+@@ -268,17 +284,24 @@ window.Importer = (function () {
+         return id;
+     }
+ 
++    function visibleRows(tbl) {
++        return unwrap(tbl, 'tr').filter(function (tr) {
++            return !child(child(tr, 'w', 'trPr'), 'w', 'del');
++        });
++    }
++
+     async function tableHtml(tbl, ctx) {
++        const rows = visibleRows(tbl);
++        if (!rows.length) return '';
+         let html = '<table class="doc-table"><tbody>';
+-        for (const tr of unwrap(tbl, 'tr')) {
++        for (const tr of rows) {
+             html += '<tr>';
+             for (const tc of unwrap(tr, 'tc')) {
+                 const parts = [];
+                 for (const p of cellParagraphs(tc)) {
+-                    const inner = await runsHtml(runsOf(p), ctx);
+-                    if (inner.trim()) parts.push(inner);
++                    parts.push(await paragraphHtml(p, ctx));
+                 }
+-                const content = parts.join(' ').trim();
++                const content = parts.join('');
+                 const fill = cellFill(tc, tbl);
+                 html += (fill ? '<td style="background-color:' + fill + '">' : '<td>')
+                     + (content || '<br>') + '</td>';
+@@ -301,12 +324,12 @@ window.Importer = (function () {
+         return out;
+     }
+ 
+-    /** A cell's paragraphs; a nested table contributes its cells' text inline. */
++    /** Keep paragraph boundaries when flattening nested tables. */
+     function cellParagraphs(tc) {
+         const out = [];
+         for (const el of blockElements(tc)) {
+             if (is(el, 'w', 'p')) out.push(el);
+-            else unwrap(el, 'tr').forEach(function (tr) {
++            else visibleRows(el).forEach(function (tr) {
+                 unwrap(tr, 'tc').forEach(function (inner) { out.push.apply(out, cellParagraphs(inner)); });
+             });
+         }

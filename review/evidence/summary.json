@@ -1,0 +1,113 @@
+{
+  "commit": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "patch": "36d10c677ef67675c25e08da2445a48cdabb188a3f515a1ba602e5a008f1691b",
+  "chrome": "159.0.8154.58",
+  "lean": [
+    "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit 97c12b4b3a30da846df0acb6ea9bedffa21428ea, Release)"
+  ],
+  "theorems": 15,
+  "cadical": "2.1.2",
+  "layoutDigest": "6aacca27a52d8a3f0dacd1fae0bb07311eeb6dabe6a567eb21fb693b0e302db1",
+  "targetedFailures": [
+    20,
+    0
+  ],
+  "unchangedControls": 15,
+  "postPatchChecks": 10,
+  "files": {
+    "js/editor-core.js": [
+      "ac3167425990f95a2f1898062e91105575072c6682d8f2bd57287e769d2dc438",
+      "092f3afba294e73d41667e7d3910892dbfc090c2344939da9233f949a66819b1"
+    ],
+    "js/doc-html.js": [
+      "245182869b8d869ef35116506efb078ccd9c098d3c18d64ba4f20fc2c6e4dded",
+      "1315043fbc607eebfefdbeb3062c35f9a146b71e91224ae6f8a41743e70cb326"
+    ],
+    "js/import.js": [
+      "355ccf7f2fc6b0352d653275ebc2a2c47f43eb8ca40eccab474db52fa2ae072e",
+      "ad30f2815205db9f6c2a416f73dc291fe8f4ea5f02a05de7d88bb5929cf55aa8"
+    ]
+  },
+  "matrix": [
+    {
+      "unitToolbar": {
+        "checks": 4384,
+        "errors": 2806
+      },
+      "plain": {
+        "checks": 216,
+        "errors": 0
+      },
+      "layouts": 411,
+      "checks": 12264,
+      "errors": 7956,
+      "byOp": {
+        "deleteColumn0": {
+          "checks": 2044,
+          "errors": 1702
+        },
+        "deleteRow0": {
+          "checks": 2044,
+          "errors": 1217
+        },
+        "addColumn0": {
+          "checks": 2044,
+          "errors": 919
+        },
+        "addColumn1": {
+          "checks": 2044,
+          "errors": 1212
+        },
+        "addRow0": {
+          "checks": 2044,
+          "errors": 1199
+        },
+        "addRow1": {
+          "checks": 2044,
+          "errors": 1707
+        }
+      }
+    },
+    {
+      "unitToolbar": {
+        "checks": 4384,
+        "errors": 0
+      },
+      "plain": {
+        "checks": 216,
+        "errors": 0
+      },
+      "layouts": 411,
+      "checks": 12264,
+      "errors": 0,
+      "byOp": {
+        "deleteColumn0": {
+          "checks": 2044,
+          "errors": 0
+        },
+        "deleteRow0": {
+          "checks": 2044,
+          "errors": 0
+        },
+        "addColumn0": {
+          "checks": 2044,
+          "errors": 0
+        },
+        "addColumn1": {
+          "checks": 2044,
+          "errors": 0
+        },
+        "addRow0": {
+          "checks": 2044,
+          "errors": 0
+        },
+        "addRow1": {
+          "checks": 2044,
+          "errors": 0
+        }
+      }
+    }
+  ],
+  "reverseRestoresFiles": true
+}

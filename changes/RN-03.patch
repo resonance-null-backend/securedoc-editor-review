@@ -1,0 +1,255 @@
+From c862a192a8ff5f9c358d6ab784cdbdab92ae7f5b Mon Sep 17 00:00:00 2001
+From: OpenAI Codex <codex@localhost>
+Date: Sat, 19 Dec 2026 00:51:47 +0200
+Subject: [PATCH] Preserve inline drawings and paragraph structure on DOCX
+ import
+
+Read the supported compatibility branch, skip deleted rows and preserve paragraph structure, run order and meaningful whitespace.
+
+Resonance Null / RN-03. Implementation and regression tests by OpenAI Codex.
+---
+ js/import.js                 | 83 +++++++++++++++++++++++-------------
+ tools/word-import-tests.html | 79 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 132 insertions(+), 30 deletions(-)
+ create mode 100644 tools/word-import-tests.html
+
+diff --git a/js/import.js b/js/import.js
+index dd2b132d01be5f55d472196fd1c3b60d0ca5e55d..2d4d1e41664e5ab6ec93740884899691af9e048a 100644
+--- a/js/import.js
++++ b/js/import.js
+@@ -131,6 +131,29 @@ window.Importer = (function () {
+         return rels;
+     }
+ 
++    // Resolve each compatibility wrapper once, before traversing runs or
++    // drawings. Never concatenate alternatives representing the same content.
++    function resolveAlternatives(xml) {
++        const supported = new Set([].concat(NS.w, NS.a, NS.pic, NS.r));
++        const wrappers = Array.from(xml.getElementsByTagNameNS(NS.mc[0], 'AlternateContent'));
++        // Resolve inner choices while prefix declarations on ancestors are still in scope.
++        for (const wrapper of wrappers.reverse()) {
++            if (!xml.documentElement.contains(wrapper)) { continue; }
++            const choice = Array.from(wrapper.children).find(function (node) {
++                if (!is(node, 'mc', 'Choice')) { return false; }
++                const requires = (node.getAttribute('Requires') || '').trim();
++                return requires && requires.split(/\s+/).every(function (prefix) {
++                    return supported.has(node.lookupNamespaceURI(prefix));
++                });
++            });
++            const branch = choice || child(wrapper, 'mc', 'Fallback');
++            if (branch) {
++                while (branch.firstChild) { wrapper.parentNode.insertBefore(branch.firstChild, wrapper); }
++            }
++            wrapper.remove();
++        }
++    }
++
+     async function importDocx(bytes) {
+         let zip;
+         try {
+@@ -146,6 +169,7 @@ window.Importer = (function () {
+         const ctx = { zip: zip, rels: await readRels(zip, mainPath), media: {}, mediaByPath: new Map(), counter: 0 };
+ 
+         const html = [];
++        resolveAlternatives(xml);
+         const body = child(xml.documentElement, 'w', 'body');
+         for (const el of blockElements(body)) {
+             html.push(is(el, 'w', 'p') ? await paragraphHtml(el, ctx) : await tableHtml(el, ctx));
+@@ -188,7 +212,7 @@ window.Importer = (function () {
+ 
+     async function paragraphHtml(p, ctx) {
+         let inner = await runsHtml(runsOf(p), ctx);
+-        if (!inner.trim()) inner = '<br>';
++        if (!inner) inner = '<br>';
+         const jc = attr(child(child(p, 'w', 'pPr'), 'w', 'jc'), 'w', 'val');
+         const align = jc === 'center' ? 'center'
+             : jc === 'right' || jc === 'end' ? 'right'
+@@ -211,13 +235,18 @@ window.Importer = (function () {
+ 
+     async function runHtml(r, ctx) {
+         let html = '';
+-        for (const pic of pictures(r)) {
+-            const id = await mediaId(pic, ctx);
+-            if (id) html += '<img data-media-id="' + id + '" src="media://' + id + '" alt="">';
+-        }
+-
++        const rPr = child(r, 'w', 'rPr');
+         let text = '';
+         for (let n = r.firstElementChild; n; n = n.nextElementSibling) {
++            // Drawings are inline siblings of w:t. Flush only at an actual image.
++            for (const pic of n.getElementsByTagNameNS('*', 'pic')) {
++                if (!is(pic, 'pic', 'pic')) continue;
++                const id = await mediaId(pic, ctx);
++                if (!id) continue;
++                html += formattedText(text, rPr);
++                text = '';
++                html += '<img data-media-id="' + id + '" src="media://' + id + '" alt="">';
++            }
+             if (NS.w.indexOf(n.namespaceURI) < 0) continue;
+             switch (n.localName) {
+                 case 't': text += n.textContent; break;
+@@ -227,30 +256,17 @@ window.Importer = (function () {
+                 case 'footnoteReference': case 'endnoteReference': text += '[' + (attr(n, 'w', 'id') || '') + ']'; break;
+             }
+         }
+-        if (!text) return html;
++        return html + formattedText(text, rPr);
++    }
+ 
+-        const rPr = child(r, 'w', 'rPr');
++    function formattedText(text, rPr) {
++        if (!text) return '';
+         let piece = esc(text).replace(/\n/g, '<br>');
+         const u = attr(child(rPr, 'w', 'u'), 'w', 'val');
+         if (u && u !== 'none') piece = '<u>' + piece + '</u>';
+         if (onOff(child(rPr, 'w', 'i'))) piece = '<i>' + piece + '</i>';
+         if (onOff(child(rPr, 'w', 'b'))) piece = '<b>' + piece + '</b>';
+-        return html + piece;
+-    }
+-
+-    /** pic:pic elements in a run, skipping mc:Fallback copies of the same drawing. */
+-    function pictures(r) {
+-        const out = [];
+-        for (const uri of NS.pic) {
+-            for (const pic of r.getElementsByTagNameNS(uri, 'pic')) {
+-                let fallback = false;
+-                for (let a = pic.parentNode; a && a !== r; a = a.parentNode) {
+-                    if (is(a, 'mc', 'Fallback')) { fallback = true; break; }
+-                }
+-                if (!fallback) out.push(pic);
+-            }
+-        }
+-        return out;
++        return piece;
+     }
+ 
+     /** Copies the picture's image into the media store (once per image part); null if unavailable. */
+@@ -268,17 +284,24 @@ window.Importer = (function () {
+         return id;
+     }
+ 
++    function visibleRows(tbl) {
++        return unwrap(tbl, 'tr').filter(function (tr) {
++            return !child(child(tr, 'w', 'trPr'), 'w', 'del');
++        });
++    }
++
+     async function tableHtml(tbl, ctx) {
++        const rows = visibleRows(tbl);
++        if (!rows.length) return '';
+         let html = '<table class="doc-table"><tbody>';
+-        for (const tr of unwrap(tbl, 'tr')) {
++        for (const tr of rows) {
+             html += '<tr>';
+             for (const tc of unwrap(tr, 'tc')) {
+                 const parts = [];
+                 for (const p of cellParagraphs(tc)) {
+-                    const inner = await runsHtml(runsOf(p), ctx);
+-                    if (inner.trim()) parts.push(inner);
++                    parts.push(await paragraphHtml(p, ctx));
+                 }
+-                const content = parts.join(' ').trim();
++                const content = parts.join('');
+                 const fill = cellFill(tc, tbl);
+                 html += (fill ? '<td style="background-color:' + fill + '">' : '<td>')
+                     + (content || '<br>') + '</td>';
+@@ -301,12 +324,12 @@ window.Importer = (function () {
+         return out;
+     }
+ 
+-    /** A cell's paragraphs; a nested table contributes its cells' text inline. */
++    /** Keep paragraph boundaries when flattening nested tables. */
+     function cellParagraphs(tc) {
+         const out = [];
+         for (const el of blockElements(tc)) {
+             if (is(el, 'w', 'p')) out.push(el);
+-            else unwrap(el, 'tr').forEach(function (tr) {
++            else visibleRows(el).forEach(function (tr) {
+                 unwrap(tr, 'tc').forEach(function (inner) { out.push.apply(out, cellParagraphs(inner)); });
+             });
+         }
+diff --git a/tools/word-import-tests.html b/tools/word-import-tests.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..82cd1d6f9c3c5a67c9a633b67db94f2bc508a6ed
+--- /dev/null
++++ b/tools/word-import-tests.html
+@@ -0,0 +1,79 @@
++<!DOCTYPE html>
++<html lang="en">
++<meta charset="UTF-8">
++<title>SecureDoc | Preserve inline drawings and paragraph structure on DOCX import</title>
++<style>
++    body { font: 16px/1.5 system-ui; margin: 2rem; }
++    .pass { color: #14593a; }
++    .fail { color: #912018; font-weight: bold; }
++</style>
++<h1>Preserve inline drawings and paragraph structure on DOCX import</h1>
++<p id="summary">Running…</p>
++<ol id="results"></ol>
++<script src="../js/byte-utils.js"></script>
++<script src="../js/zip.js"></script>
++<script src="../js/import.js"></script>
++<script>
++'use strict';
++(async function () {
++    let failed = 0;
++    function check(id, label, actual, expected) {
++        const item = document.createElement('li');
++        const ok = JSON.stringify(actual) === JSON.stringify(expected);
++        item.className = ok ? 'pass' : 'fail';
++        item.textContent = label;
++        if (!ok) {
++            item.textContent += ' | expected ' + JSON.stringify(expected) + ' | got ' + JSON.stringify(actual);
++            failed++;
++        }
++        document.getElementById('results').appendChild(item);
++    }
++    // Minimal OOXML fragments for the importer. No downloads or build step.
++    const pkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
++    const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
++    const open = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
++        'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:f="urn:future" ' +
++        'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" ' +
++        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + rel + '"><w:body>';
++    const samples = {
++        picture: '<w:p><w:r><w:t>Left</w:t><w:drawing><pic:pic><a:blip r:embed="img"/></pic:pic></w:drawing><w:t>Right</w:t></w:r></w:p>',
++        paragraphs: '<w:tbl><w:tr><w:tc><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>First</w:t></w:r></w:p>' +
++            '<w:p/><w:p><w:r><w:t>Last</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
++        tracked: '<w:tbl><w:tr><w:trPr><w:del w:id="1" w:author="Test"/></w:trPr><w:tc><w:p><w:r><w:t>Old</w:t></w:r></w:p></w:tc></w:tr>' +
++            '<w:tr><w:tc><w:p><w:r><w:t>New</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
++        alternate: '<w:p><mc:AlternateContent><mc:Choice Requires="f"><w:r><w:t>Future</w:t></w:r></mc:Choice>' +
++            '<mc:Fallback><w:r><w:t>Visible</w:t></w:r></mc:Fallback></mc:AlternateContent></w:p>',
++        spaces: '<w:p><w:r><w:tab/><w:t>&#160;</w:t></w:r></w:p>'
++    };
++    const docs = {};
++    const enc = new TextEncoder();
++    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
++    for (const [k,v] of Object.entries(samples)) {
++        const bytes = await Zip.write([
++            {name:'word/document.xml', data:enc.encode(open + v + '</w:body></w:document>')},
++            {name:'word/_rels/document.xml.rels', data:enc.encode('<Relationships xmlns="' + pkg +
++                '"><Relationship Id="img" Target="media/a.png" Type="' + rel + '/image"/></Relationships>')},
++            {name:'word/media/a.png', data:Uint8Array.from(atob(png), c => c.charCodeAt(0))}
++        ]);
++        const doc=await Importer.importFile(new Blob([bytes]), k+'.docx');
++        const dom=new DOMParser().parseFromString(doc.content,'text/html').body;
++        docs[k]=dom;
++    }
++    const pic=docs.picture;
++    pic.querySelector('img')?.replaceWith('[IMG]');
++    check(13,'DOCX mixed run retains drawing order',pic.textContent,'Left[IMG]Right');
++    check(14,'DOCX cell paragraphs retain layout',Array.from(docs.paragraphs.querySelectorAll('td > p'),p=>
++        [p.textContent,p.style.textAlign]),[['First','center'],['',''],['Last','']]);
++    check(15,'DOCX tracked deletion of an entire row',docs.tracked.textContent,'New');
++    check(16,'DOCX compatibility fallback selected exactly once',docs.alternate.textContent,'Visible');
++    check(17,'DOCX whitespace-only run is real content',docs.spaces.textContent,'\t\u00a0');
++    const n = document.querySelectorAll('#results li').length;
++    const summary = document.getElementById('summary');
++    summary.textContent = (n - failed) + ' passed, ' + failed + ' failed';
++    summary.dataset.failed = failed;
++})().catch(err => {
++    document.getElementById('summary').textContent = String(err);
++    throw err;
++});
++</script>
++</html>

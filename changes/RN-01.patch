@@ -1,0 +1,294 @@
+From fd2386d6e74b072fb56c8d6bd8c82c6d7f0c6fa3 Mon Sep 17 00:00:00 2001
+From: OpenAI Codex <codex@localhost>
+Date: Sat, 19 Dec 2026 00:51:45 +0200
+Subject: [PATCH] Edit merged tables by logical row and column
+
+Find the caret in the visual grid, preserve surviving spans and scope row edits to the selected table. Test merged headers, nested tables and row anchor migration.
+
+Resonance Null / RN-01. Implementation and regression tests by OpenAI Codex.
+---
+ js/editor-core.js           | 170 ++++++++++++++++++++++++++++--------
+ tools/table-grid-tests.html |  71 +++++++++++++++
+ 2 files changed, 205 insertions(+), 36 deletions(-)
+ create mode 100644 tools/table-grid-tests.html
+
+diff --git a/js/editor-core.js b/js/editor-core.js
+index 510e7ca4f43b21fbac519c08d3297fd943807682..8d588ce7c6c424966c16ea38d7b577d771967e84 100644
+--- a/js/editor-core.js
++++ b/js/editor-core.js
+@@ -1599,64 +1599,162 @@ window.Editor = (function () {
+         return true;
+     }
+ 
+-    function cellIndex(cell) {
+-        return Array.prototype.indexOf.call(cell.parentNode.children, cell);
++    // Work in visual grid coordinates. A DOM cell index ignores both colspans
++    // and slots already occupied by an earlier row. table.rows excludes nested tables.
++    function editGrid() {
++        const cell = currentCell();
++        if (!cell || !el.contains(cell)) { return null; }
++        const table = cell.closest('table');
++        if (!table || !el.contains(table)) { return null; }
++        const rows = Array.from(table.rows);
++        const bands = rows.map(function () { return []; });
++        const cells = [];
++        let width = 0, target, until = [];
++        for (let y = 0; y < rows.length; y++) {
++            const row = rows[y];
++            if (!y || row.parentNode !== rows[y - 1].parentNode) { until = []; }
++            let x = 0;
++            for (const td of Array.from(row.cells)) {
++                while (until[x] > y) { x++; }
++                const end = x + td.colSpan;
++                const bottom = y + td.rowSpan;
++                // The document format stores spans in [1,100]. Do not partially
++                // edit an overlapping or unsupported layout.
++                if (!td.rowSpan || td.rowSpan > 100 || td.colSpan > 100) { return null; }
++                for (let i = x; i < end; i++) {
++                    if (until[i] > y) { return null; }
++                    until[i] = bottom;
++                }
++                const box = { td: td, left: x, right: end, top: y, bottom: bottom };
++                if (td === cell) { target = box; }
++                cells.push(box);
++                bands[y].push(box);
++                x = end;
++            }
++            width = Math.max(width, x);
++        }
++        return target ? { table, rows, cells, bands, width, target } : null;
+     }
+ 
+     function fireInput() {
+         el.dispatchEvent(new Event('input', { bubbles: true }));
+     }
+ 
++    function emptyCell() {
++        const td = document.createElement('td');
++        td.innerHTML = '<p><br></p>';
++        return td;
++    }
++
++    function resizeSpan(td, attr, size) {
++        if (size === 1) { td.removeAttribute(attr); }
++        else { td.setAttribute(attr, String(size)); }
++    }
++
+     function addRow(below) {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const row = cell.parentNode;
+-        const cols = row.children.length;
+-        const nr = document.createElement('tr');
+-        for (let i = 0; i < cols; i++) {
+-            const td = document.createElement('td');
+-            td.innerHTML = '<p><br></p>';
+-            nr.appendChild(td);
++        const g = editGrid();
++        if (!g) { return; }
++        const row = g.rows[g.target.top];
++        const at = g.target.top + (below ? 1 : 0);
++        const crossing = g.cells.filter(b => b.top < at && at < b.bottom &&
++            g.rows[b.top].parentNode === row.parentNode);
++        if (crossing.some(b => b.td.rowSpan >= 100)) { return; }
++        let count = g.width;
++        for (const b of crossing) {
++            b.td.rowSpan++;
++            count -= b.right - b.left;
+         }
++        const nr = document.createElement('tr');
++        for (let i = 0; i < count; i++) { nr.appendChild(emptyCell()); }
+         row.parentNode.insertBefore(nr, below ? row.nextSibling : row);
+         fireInput();
+     }
+ 
++    // Keep explicit column tracks from a pasted table aligned with the cells.
++    function editTracks(table, at, adding) {
++        let start = 0;
++        for (const group of Array.from(table.children)) {
++            if (group.tagName !== 'COLGROUP') { continue; }
++            const cols = Array.from(group.children).filter(c => c.tagName === 'COL');
++            for (const col of (cols.length ? cols : [group])) {
++                const end = start + col.span;
++                if (at < end) {
++                    if (adding && at === start) {
++                        col.before(document.createElement(col.localName));
++                    } else if (adding) {
++                        if (col.span >= 100) { return false; }
++                        col.span++;
++                    } else if (col.span > 1) {
++                        resizeSpan(col, 'span', col.span - 1);
++                    } else if (cols.length <= 1) {
++                        group.remove();
++                    } else { col.remove(); }
++                    return true;
++                }
++                start = end;
++            }
++        }
++        return true;
++    }
++
+     function addColumn(right) {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const idx = cellIndex(cell);
+-        const table = cell.closest('table');
+-        table.querySelectorAll('tr').forEach(function (tr) {
+-            const td = document.createElement('td');
+-            td.innerHTML = '<p><br></p>';
+-            const ref = tr.children[idx];
+-            tr.insertBefore(td, right ? (ref ? ref.nextSibling : null) : ref);
++        const g = editGrid();
++        if (!g) { return; }
++        const at = right ? g.target.right : g.target.left;
++        const crossing = g.cells.filter(b => b.left < at && at < b.right);
++        if (crossing.some(b => b.td.colSpan >= 100) || !editTracks(g.table, at, true)) { return; }
++        const covered = new Set();
++        for (const b of crossing) {
++            b.td.colSpan++;
++            for (let y = b.top; y < b.bottom && y < g.rows.length &&
++                    g.rows[y].parentNode === g.rows[b.top].parentNode; y++) { covered.add(y); }
++        }
++        g.rows.forEach(function (row, y) {
++            if (covered.has(y)) { return; }
++            const ref = g.bands[y].find(b => b.left >= at);
++            row.insertBefore(emptyCell(), ref ? ref.td : null);
+         });
+         fireInput();
+     }
+ 
+     function deleteRow() {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const table = cell.closest('table');
+-        if (table.querySelectorAll('tr').length <= 1) { table.remove(); }
+-        else { cell.parentNode.remove(); }
++        const g = editGrid();
++        if (!g) { return; }
++        const y = g.target.top, row = g.rows[y], next = g.rows[y + 1];
++        if (g.rows.length === 1) { g.table.remove(); }
++        else {
++            // Anchors in both rows are already ordered. Scan the next row once.
++            let index = 0;
++            for (const b of g.cells) {
++                if (b.top > y || b.bottom <= y || g.rows[b.top].parentNode !== row.parentNode) { continue; }
++                if (b.top === y) {
++                    if (b.bottom === y + 1 || !next || next.parentNode !== row.parentNode) { continue; }
++                    // The anchor is going away but its rectangle continues below.
++                    const below = g.bands[y + 1];
++                    while (index < below.length && below[index].left < b.left) { index++; }
++                    const ref = below[index];
++                    next.insertBefore(b.td, ref ? ref.td : null);
++                }
++                resizeSpan(b.td, 'rowspan', b.td.rowSpan - 1);
++            }
++            row.remove();
++        }
+         fireInput();
+     }
+ 
+     function deleteColumn() {
+-        const cell = currentCell();
+-        if (!cell) { return; }
+-        const idx = cellIndex(cell);
+-        const table = cell.closest('table');
+-        const rows = table.querySelectorAll('tr');
+-        if (rows[0].children.length <= 1) {
+-            table.remove();
+-        } else {
+-            rows.forEach(function (tr) {
+-                if (tr.children[idx]) { tr.children[idx].remove(); }
+-            });
++        const g = editGrid();
++        if (!g) { return; }
++        // Like deleteRow, choose the first occupied track of a merged selection.
++        const x = g.target.left;
++        if (g.width === 1) { g.table.remove(); }
++        else {
++            editTracks(g.table, x, false);
++            for (const b of g.cells) {
++                if (x < b.left || x >= b.right) { continue; }
++                if (b.td.colSpan === 1) { b.td.remove(); }
++                else { resizeSpan(b.td, 'colspan', b.td.colSpan - 1); }
++            }
+         }
+         fireInput();
+     }
+diff --git a/tools/table-grid-tests.html b/tools/table-grid-tests.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7fe66bd6a7b6c570842a094fe022803fd03eef4
+--- /dev/null
++++ b/tools/table-grid-tests.html
+@@ -0,0 +1,71 @@
++<!DOCTYPE html>
++<html lang="en">
++<meta charset="UTF-8">
++<title>SecureDoc | Edit merged tables by logical row and column</title>
++<style>
++    body { font: 16px/1.5 system-ui; margin: 2rem; }
++    .pass { color: #14593a; }
++    .fail { color: #912018; font-weight: bold; }
++</style>
++<h1>Edit merged tables by logical row and column</h1>
++<p id="summary">Running…</p>
++<ol id="results"></ol>
++<div><div contenteditable="true" id="editor"></div></div>
++<script src="../js/doc-html.js"></script>
++<script src="../js/editor-core.js"></script>
++<script>
++'use strict';
++(async function () {
++    let failed = 0;
++    function check(id, label, actual, expected) {
++        const item = document.createElement('li');
++        const ok = JSON.stringify(actual) === JSON.stringify(expected);
++        item.className = ok ? 'pass' : 'fail';
++        item.textContent = label;
++        if (!ok) {
++            item.textContent += ' | expected ' + JSON.stringify(expected) + ' | got ' + JSON.stringify(actual);
++            failed++;
++        }
++        document.getElementById('results').appendChild(item);
++    }
++    Editor.init(document.querySelector("#editor"));
++    const root = document.querySelector('#editor');
++    const one = (selector) => root.querySelector(selector);
++    const rows = () => one('table') ? Array.from(one('table').rows, r =>
++        Array.from(r.cells, c=> c.textContent+(c.colSpan>1?'×'+c.colSpan:'')+
++                    (c.rowSpan>1?'↓'+c.rowSpan:''))) : [];
++    function edit(html, target, method) {
++        Editor.load('<table>'+html+'</table>');
++        const cell = Array.from(root.querySelectorAll('td,th')).find(c=>c.textContent===target);
++        if (!cell) throw new Error('test setup: no cell '+target);
++        window.getSelection().collapse(cell.querySelector('p') || cell,0);
++        Editor[method](true);
++        const saved=Editor.serialize();
++        Editor.load(saved);
++        return rows();
++    }
++    const head='<tr><th colspan="2">H</th></tr>';
++    const pair='<tr><td>A</td><td>B</td></tr>';
++    const vertical='<tr><td rowspan="2">A</td><td>B</td></tr><tr><td>C</td></tr>';
++    check(1,'single header is not a one-column table',edit(head+pair,'B','deleteColumn'),[['H'],['A']]);
++    check(2,'partial deletion preserves a merged cell',edit(
++        '<tr><td>A</td><td>B</td><td>C</td></tr><tr><td>D</td><td colspan="2">E</td></tr>',
++        'B','deleteColumn'),[['A','C'],['D','E']]);
++    check(3,'earlier rowspan shifts the target column',edit(vertical,'C','deleteColumn'),[['A↓2'],[]]);
++    edit('<tr><td><table><tr><td>X</td><td>Y</td></tr></table></td><td>B</td></tr>','B','deleteColumn');
++    check(4,'inner table is a different edit scope',one('table table')?.textContent,'XY');
++    check(5,'insertion inside a spanning header',edit(head+pair,'A','addColumn'),[['H×3'],['A','','B']]);
++    check(6,'inserted row covers logical width',edit(head+pair,'H','addRow'),[['H×2'],['',''],['A','B']]);
++    check(7,'deleting through an older rowspan must shorten it',edit(vertical+
++        '<tr><td>D</td><td>E</td></tr>','C','deleteRow'),[['A','B'],['D','E']]);
++    check(8,'rowspan anchor must survive in next row',edit(vertical,'B','deleteRow'),[['A','C']]);
++    const n = document.querySelectorAll('#results li').length;
++    const summary = document.getElementById('summary');
++    summary.textContent = (n - failed) + ' passed, ' + failed + ' failed';
++    summary.dataset.failed = failed;
++})().catch(err => {
++    document.getElementById('summary').textContent = String(err);
++    throw err;
++});
++</script>
++</html>
