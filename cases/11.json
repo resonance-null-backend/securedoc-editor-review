@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-02",
+  "original": {
+    "id": 11,
+    "label": "leading newline in a pre block survives reload",
+    "actual": "Code",
+    "expect": "\nCode",
+    "ok": false
+  },
+  "fixed": {
+    "id": 11,
+    "label": "leading newline in a pre block survives reload",
+    "actual": "\nCode",
+    "expect": "\nCode",
+    "ok": true
+  }
+}
