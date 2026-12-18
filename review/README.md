@@ -1,6 +1,6 @@
 # SecureDoc · Editor correctness review
 
-Target [stolario/SecureDoc at 6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd](https://github.com/stolario/SecureDoc/tree/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd). This is a local patch proposal with reproducible browser tests. Resonance Null conducted this review. OpenAI Codex prepared the analysis, code and tests. No maintainer approval, upstream change or security assessment is implied.
+Target [stolario/SecureDoc at 6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd](https://github.com/resonance-null-backend/SecureDoc/tree/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd). This is a local patch proposal with reproducible browser tests. Resonance Null conducted this review. OpenAI Codex prepared the analysis, code and tests. No maintainer approval, upstream change or security assessment is implied.
 
 ## Start with a two-column table
 
@@ -13,7 +13,7 @@ Paste this rendered table into a new document or use the automated fixture. Plac
 </table>
 ```
 
-[The deletion branch](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/editor-core.js#L1648-L1660) uses the number of children of the first row as the width. H is one DOM child occupying two columns, so the original removes the entire table. This loses A and H. The patched editor keeps them through serialization and reload. The reproduction works through both Editor.load and a synthetic HTML paste event followed by a real toolbar click. The test does not use a system clipboard.
+[The deletion branch](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/editor-core.js#L1648-L1660) uses the number of children of the first row as the width. H is one DOM child occupying two columns, so the original removes the entire table. This loses A and H. The patched editor keeps them through serialization and reload. The reproduction works through both Editor.load and a synthetic HTML paste event followed by a real toolbar click. The test does not use a system clipboard.
 
 [Input](evidence/before.png) · [Original](evidence/original.png) · [Patched](evidence/fixed.png) · [Twenty cases and contracts](CASES.md) · [Candidate patch](securedoc.patch) · [Machine-readable results](evidence/summary.json)
 
@@ -41,7 +41,7 @@ The rows overlap. These are counts of generated test outcomes, not rates in user
 
 ## Reproduce from a local checkout
 
-Use a local Git repository containing the pinned commit. The replay extracts the needed tracked files to temporary folders from the Git object database, applies the patch to one copy and verifies byte-for-byte restoration after reversing it. It writes only a new results directory and temporary files. Browser contexts run offline. No external service or proprietary Lab code is required. Review the patch in a clean checkout before adopting it.
+Clone [the preserved branch](https://github.com/resonance-null-backend/SecureDoc/tree/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd) or use a checkout containing 6195b3c or d972e9a. The runner accepts only the recorded tree. It prefers the original revision when both exist. The replay extracts the needed tracked files to temporary folders from the Git object database, applies the patch to one copy and verifies byte-for-byte restoration after reversing it. It writes only a new results directory and temporary files. Browser contexts run offline. No external service or proprietary Lab code is required. Review the patch in a clean checkout before adopting it.
 
 Tested on Linux x86-64 with Python 3.13, Chrome 159.0.8154.58, Git, Lean 4.36.0, CaDiCaL 2.1.2 and the versions in requirements.txt. Have the browser, Lean and CaDiCaL installed. The two pip dependencies may be installed in an isolated environment before going offline.
 

@@ -8,6 +8,8 @@ from word_ui import import_ui
 from cover import run as sat, fingerprint
 HERE=Path(__file__).resolve().parent
 HEAD='6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd'
+SAME_TREE='d972e9a6f682940f8fdad209d335d8dae5d63a02'
+TREE='8100db4f518b344aea6555d75c4cca77d55ac18d'
 FILES=['js/editor-core.js','js/doc-html.js','js/import.js']
 
 def call(cmd,cwd=None):
@@ -16,9 +18,15 @@ def call(cmd,cwd=None):
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def revision(repo):
+    for rev in (HEAD,SAME_TREE):
+        proc=subprocess.run(['git','rev-parse','--verify','--quiet',rev+'^{tree}'],cwd=repo,capture_output=True)
+        if proc.returncode==0 and proc.stdout.decode().strip()==TREE: return rev
+    raise ValueError('Neither reviewed commit is available. See the pinned clone in README.md.')
+
 def extract(repo,base):
     # Reconstruct the pinned browser app only. No checkout filters or repository scripts.
-    records=call(['git','ls-tree','-r','-z',HEAD,'index.html','js','css','icons'],repo)
+    records=call(['git','ls-tree','-r','-z',revision(repo),'index.html','js','css','icons'],repo)
     for rec in records.split(b'\0'):
         if not rec: continue
         meta,rel=rec.decode().split('\t',1)
@@ -87,7 +95,7 @@ def main(repo,out):
         assert all(not x['ok'] and y['ok'] and x['expect']==y['expect'] for x,y in zip(original['cases'],fixed['cases']))
         assert original['tilings']['errors']>0 and fixed['tilings']['errors']==0
         assert len(fixed['extras'])==10 and all(r['ok'] for r in fixed['extras'])
-        summary={'commit':HEAD,'patch':sha(patch),'chrome':fixed['chrome'],'lean':versions,'theorems':15,
+        summary={'commit':revision(repo),'patch':sha(patch),'chrome':fixed['chrome'],'lean':versions,'theorems':15,
                  'cadical':cert['solver'],'layoutDigest':cert['sha256'],'targetedFailures':[20,0],
                  'unchangedControls':15,'postPatchChecks':10,
                  'files':{f:[sha(base/f),sha(target/f)] for f in FILES},

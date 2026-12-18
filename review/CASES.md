@@ -1,10 +1,10 @@
 # Twenty reproducible editor failures
 
-Base [stolario/SecureDoc at 6195b3c](https://github.com/stolario/SecureDoc/tree/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd). Numbers match the assertions in [cases.js](cases.js). These are behavior tests, with shared implementation causes. The severity of a lost cell and the severity of a noncanonical string are different.
+Base [stolario/SecureDoc at 6195b3c](https://github.com/resonance-null-backend/SecureDoc/tree/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd). Numbers match the assertions in [cases.js](cases.js). These are behavior tests, with shared implementation causes. The severity of a lost cell and the severity of a noncanonical string are different.
 
 ## Table edits
 
-[Commands in the original editor](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/editor-core.js#L1602-L1662) · [Button bindings](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/app.js#L1012-L1023)
+[Commands in the original editor](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/editor-core.js#L1602-L1662) · [Button bindings](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/app.js#L1012-L1023)
 
 The commands operate on the table that contains the caret. For a merged target, this patch chooses its first logical track for deletion, inserts right of its right edge, and inserts below its anchor row. A cell crossed by a new track expands. These are explicit policy decisions for review. Insertions at an edge leave the neighboring cells intact.
 
@@ -23,7 +23,7 @@ The editor used DOM child indices and descendant row queries. The patch snapshot
 
 ## Document round trips
 
-[Rebuild and normalization](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L378-L526) · [Storage contract](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L16)
+[Rebuild and normalization](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L378-L526) · [Storage contract](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L16)
 
 | ID | Original result | Correction |
 |---|---|---|
@@ -34,7 +34,7 @@ The editor used DOM child indices and descendant row queries. The patch snapshot
 
 ## Word import
 
-[Importer](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/import.js#L156-L314) · [Import scope](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/DESIGN.md#L533-L545)
+[Importer](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/import.js#L156-L314) · [Import scope](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/DESIGN.md#L533-L545)
 
 | ID | Original result | Correction |
 |---|---|---|
@@ -48,7 +48,7 @@ These examples use generated DOCX files and the real import entry point. The com
 
 ## Plain-text math on paste
 
-[Formula conversion](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L847-L903) · [Single-formula rule](https://github.com/stolario/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/DESIGN.md#L453)
+[Formula conversion](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/js/doc-html.js#L847-L903) · [Single-formula rule](https://github.com/resonance-null-backend/SecureDoc/blob/6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd/DESIGN.md#L453)
 
 | ID | Original result | Correction |
 |---|---|---|

@@ -1,0 +1,72 @@
+{
+  "trees": {
+    "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd": "8100db4f518b344aea6555d75c4cca77d55ac18d",
+    "d972e9a6f682940f8fdad209d335d8dae5d63a02": "8100db4f518b344aea6555d75c4cca77d55ac18d"
+  },
+  "events": {
+    "https://github.com/stolario/SecureDoc/pull/1": [
+      {
+        "event": "closed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      },
+      {
+        "event": "base_ref_force_pushed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      }
+    ],
+    "https://github.com/stolario/SecureDoc/pull/2": [
+      {
+        "event": "closed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      },
+      {
+        "event": "base_ref_force_pushed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      }
+    ],
+    "https://github.com/stolario/SecureDoc/pull/3": [
+      {
+        "event": "closed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      },
+      {
+        "event": "base_ref_force_pushed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      }
+    ],
+    "https://github.com/stolario/SecureDoc/pull/4": [
+      {
+        "event": "closed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      },
+      {
+        "event": "base_ref_force_pushed",
+        "time": "2026-12-18T23:00:28Z",
+        "actor": "stolario"
+      }
+    ]
+  },
+  "files_matching": {
+    "before.png": "cb130f3bae98a53753e378451bef2ce5c0139896f1c81c56d964f1b64d6d811c",
+    "fixed.json": "65abd1580c2df3c78851f3a0c83d725af47e29eae653ca96d40f576006bf12a6",
+    "fixed.json.gz": "fab6c7155092150a96bd15d3175fd57eee66bdeea34f90f234c2b246578105a2",
+    "fixed.png": "042bf0e6ba9d913fe50c1c31431c6a2745309990e55c8846b4d1913672762c67",
+    "independent.json": "1ab6127207a6a8f3f2e7cb43f602dacd8589b4e1904b3ac71bf99444ab9f8a9e",
+    "lean.log": "d6d002038b581f1729487580195f2e2f6bf4d1356335c8755ef36b24dd151f16",
+    "lean437.log": "58e7ade2fe48413d835da38a646df784f1c19a33999aceb77dea9763e86cc4d0",
+    "mutations.json": "2699395be34614da13e3a4a96eff6a55f61fb6bac9d82f1f5518640d603296df",
+    "original.json": "baf45d3c5e66ff6d2fe3b404effda344f3cc37fa39466b68003868332257b88e",
+    "original.json.gz": "4c38d725b504d54f5a6c26332dd0c6259a7debb8bba23d92b4e16b15b623d5b2",
+    "original.png": "4b967ec4fc2f5c9ef97aaede6a7e43ab5593798ac88fcdfb83301675f3963f06",
+    "sat.json": "48c87be1c4129bb83204f67bb74ea6448f24c468a48ae9e847b6861f1dfd4fb4",
+    "word-ui.json": "0d38a110eeafb8d3eacf171818943ebb4996ad37ae2d8c85397cc7fbbef76be2"
+  },
+  "checkedUTC": "2026-12-18T23:04:50+00:00"
+}
