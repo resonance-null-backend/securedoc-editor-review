@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-04",
+  "original": {
+    "id": 19,
+    "label": "a power on a fraction applies to the whole quotient",
+    "actual": "(2)/(3)²",
+    "expect": "((2)/(3))²",
+    "ok": false
+  },
+  "fixed": {
+    "id": 19,
+    "label": "a power on a fraction applies to the whole quotient",
+    "actual": "((2)/(3))²",
+    "expect": "((2)/(3))²",
+    "ok": true
+  }
+}
