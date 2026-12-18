@@ -1,0 +1,18 @@
+{
+  "base": "6195b3caf59c6cf7e9ca9b20c2071fbe9540e0bd",
+  "change": "RN-02",
+  "original": {
+    "id": 9,
+    "label": "explicit return to base font inside a different family",
+    "actual": "Roboto Serif",
+    "expect": "Roboto Flex",
+    "ok": false
+  },
+  "fixed": {
+    "id": 9,
+    "label": "explicit return to base font inside a different family",
+    "actual": "Roboto Flex",
+    "expect": "Roboto Flex",
+    "ok": true
+  }
+}
